@@ -913,7 +913,12 @@ impl<'ctx> Int<'ctx> {
         div(Z3_mk_div, Self);
         rem(Z3_mk_rem, Self);
         modulo(Z3_mk_mod, Self);
+        /// Before Z3 5.4.0, integer operands are promoted to reals.
+        #[cfg(not(z3_5_4_0))]
         power(Z3_mk_power, Real<'ctx>);
+        /// Z3 5.4.0 and later implement SMT-LIB integer exponentiation.
+        #[cfg(z3_5_4_0)]
+        power(Z3_mk_power, Self);
         lt(Z3_mk_lt, Bool<'ctx>);
         le(Z3_mk_le, Bool<'ctx>);
         gt(Z3_mk_gt, Bool<'ctx>);

@@ -82,12 +82,15 @@ fn test_int_ops() {
 }
 
 #[test]
-fn test_pow_ret_real() {
+fn test_pow_sort() {
     let cfg = Config::default();
     let ctx = Context::new(&cfg);
     let x = Int::new_const(&ctx, "x");
-    let y = x.power(&x);
-    assert!(y.get_sort() == Sort::real(&ctx));
+    #[cfg(not(z3_5_4_0))]
+    let (y, expected): (Real, _) = (x.power(&x), Sort::real(&ctx));
+    #[cfg(z3_5_4_0)]
+    let (y, expected): (Int, _) = (x.power(&x), Sort::int(&ctx));
+    assert_eq!(y.get_sort(), expected);
 }
 
 #[test]

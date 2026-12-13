@@ -23,6 +23,7 @@ fn main() {
 
     println!("cargo:rerun-if-changed=build.rs");
 
+    let mut pkg_version = None;
     let (header, search_paths) = match active_feature {
         Some("bundled") => {
             build_bundled_z3();
@@ -32,6 +33,7 @@ fn main() {
         Some("vcpkg") => (find_library_header_by_vcpkg(), vec![]),
         _ => {
             let search_paths = if let Ok(lib) = pkg_config::Config::new().probe("z3") {
+                pkg_version = Some(lib.version);
                 lib.include_paths
             } else {
                 vec![]
@@ -45,7 +47,34 @@ fn main() {
 
     link_against_cxx_stdlib();
 
+    if let Some(version) = header_version(&header).or(pkg_version) {
+        println!("cargo:version={}", version.trim());
+    }
     generate_binding(&header, &search_paths);
+}
+
+// Read the target library's version, including for cross builds.
+fn header_version(header: &str) -> Option<String> {
+    let header = std::path::Path::new(header);
+    if header.ends_with("src/api/z3.h") {
+        // bundled and Emscripten builds use the source tree before installation
+        let path = header.ancestors().nth(3)?.join("scripts/VERSION.txt");
+        println!("cargo:rerun-if-changed={}", path.display());
+        return std::fs::read_to_string(path).ok();
+    }
+    let path = header.with_file_name("z3_version.h");
+    let contents = std::fs::read_to_string(&path).ok()?;
+    println!("cargo:rerun-if-changed={}", path.display());
+    contents.lines().find_map(|line| {
+        let version = line.trim().strip_prefix("#define Z3_FULL_VERSION")?;
+        Some(
+            version
+                .split_whitespace()
+                .next()?
+                .trim_matches('"')
+                .to_owned(),
+        )
+    })
 }
 
 fn link_against_cxx_stdlib() {
